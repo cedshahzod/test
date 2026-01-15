@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Snapchat AI Ultra Max Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root { --snap-yellow: #FFFC00; }
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+            background-color: #000; color: white;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        /* Fullscreen Video */
+        .camera-view {
+            position: absolute; inset: 0; z-index: 1;
+            display: flex; align-items: center; justify-content: center; background: #000;
+        }
+        #video { width: 100%; height: 100%; object-fit: cover; }
+        .mirror { transform: scaleX(-1); }
+
+        /* UI Layers */
+        .overlay {
+            position: absolute; inset: 0; z-index: 10;
+            display: flex; flex-direction: column; justify-content: space-between;
+            pointer-events: none;
+            background: linear-gradient(180deg, rgba(0,0,0,0.5) 0%, transparent 15%, transparent 85%, rgba(0,0,0,0.7) 100%);
+        }
+        .overlay * { pointer-events: auto; }
+
+        /* Controls */
+        .top-btns { padding: 40px 20px 20px; display: flex; justify-content: space-between; align-items: center; }
+        .side-btns { position: absolute; right: 15px; top: 100px; display: flex; flex-direction: column; gap: 18px; }
+        
+        .circle-btn {
+            width: 48px; height: 48px; background: rgba(0,0,0,0.4); 
+            backdrop-filter: blur(15px); border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 22px; border: 1.5px solid rgba(255,255,255,0.25);
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .circle-btn:active { transform: scale(0.85); background: rgba(255,255,255,0.2); }
+
+        /* Lens Carousel */
+        .lens-wrapper { position: relative; width: 100%; margin-bottom: 10px; overflow: hidden; }
+        .lens-scroll {
+            display: flex; align-items: center; gap: 12px;
+            padding: 25px calc(50% - 37.5px);
+            overflow-x: scroll; scroll-snap-type: x mandatory;
+            scrollbar-width: none;
+        }
+        .lens-scroll::-webkit-scrollbar { display: none; }
+        
+        .lens-item {
+            flex: 0 0 75px; height: 75px; border-radius: 50%;
+            background: rgba(255,255,255,0.15); backdrop-filter: blur(10px);
+            border: 3px solid rgba(255,255,255,0.4);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            font-size: 32px; scroll-snap-align: center;
+            transition: all 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+            cursor: pointer; position: relative;
+        }
+        .lens-item.active {
+            transform: scale(1.35); border-color: var(--snap-yellow);
+            background: rgba(255,255,255,0.25);
+            box-shadow: 0 0 30px rgba(255, 252, 0, 0.4);
+        }
+        .lens-label {
+            position: absolute; bottom: -35px; font-size: 10px; font-weight: 800;
+            text-transform: uppercase; color: white; opacity: 0; transition: 0.3s;
+            text-shadow: 0 2px 4px rgba(0,0,0,1); white-space: nowrap;
+        }
+        .lens-item.active .lens-label { opacity: 1; bottom: -30px; color: var(--snap-yellow); }
+
+        /* Shutter */
+        .shutter-area { display: flex; justify-content: center; align-items: center; padding-bottom: 40px; }
+        .shutter-outer {
+            width: 88px; height: 88px; border-radius: 50%; border: 7px solid #fff;
+            display: flex; align-items: center; justify-content: center;
+            cursor: pointer; transition: 0.2s;
+        }
+        .shutter-outer:active { transform: scale(0.8); }
+        .shutter-inner { width: 68px; height: 68px; background: white; border-radius: 50%; }
+
+        /* AI Loader */
+        .loader-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.95);
+            z-index: 500; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .ai-ghost { font-size: 80px; color: var(--snap-yellow); animation: float 2s infinite ease-in-out; }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-20px); } }
+
+        /* Preview Result */
+        #previewView { display: none; position: fixed; inset: 0; background: black; z-index: 1000; }
+        
+        #flash { position: fixed; inset: 0; background: white; opacity: 0; pointer-events: none; z-index: 2000; }
+        .flash-anim { animation: flashFlash 0.4s ease-out; }
+        @keyframes flashFlash { 0% { opacity: 1; } 100% { opacity: 0; } }
+    </style>
+</head>
+<body>
+
+    <div id="flash"></div>
+
+    <!-- AI Loader -->
+    <div id="loader" class="loader-overlay">
+        <div class="ai-ghost">👻</div>
+        <h2 class="text-white font-black mt-8 text-2xl tracking-[0.2em] italic uppercase">AI GENERATSIYA...</h2>
+        <div class="w-64 h-2 bg-white/10 rounded-full mt-6 overflow-hidden">
+            <div id="bar" class="h-full bg-yellow-400 w-0 transition-all duration-500"></div>
+        </div>
+        <p class="text-gray-400 mt-4 font-bold text-sm" id="loaderText">Tasvir tahlil qilinmoqda</p>
+    </div>
+
+    <!-- Preview Result -->
+    <div id="previewView">
+        <img id="finalPhoto" class="w-full h-full object-contain">
+        <div class="absolute top-12 left-6">
+            <button onclick="closePreview()" class="circle-btn">✕</button>
+        </div>
+        <div class="absolute bottom-12 inset-x-8 flex gap-4">
+            <button onclick="savePhoto()" class="flex-1 bg-yellow-400 text-black font-black py-5 rounded-full text-xl shadow-2xl active:scale-95 transition">GALEREYAGA SAQLASH</button>
+            <button onclick="sharePhoto()" class="circle-btn bg-white text-black w-20 h-20 shadow-xl">✈️</button>
+        </div>
+    </div>
+
+    <!-- Camera -->
+    <div class="camera-view">
+        <video id="video" autoplay playsinline class="mirror"></video>
+    </div>
+
+    <!-- Overlay -->
+    <div class="overlay">
+        <div class="top-btns">
+            <div class="circle-btn">👤</div>
+            <div class="text-white font-black italic text-2xl tracking-tighter">SNAP AI PRO</div>
+            <div class="circle-btn" onclick="toggleCamera()">🔄</div>
+        </div>
+
+        <div class="side-btns">
+            <div class="circle-btn">⚡</div>
+            <div class="circle-btn">⏲️</div>
+            <div class="circle-btn">🎵</div>
+            <div class="circle-btn">✨</div>
+        </div>
+
+        <div class="bottom-controls">
+            <div class="lens-wrapper">
+                <div class="lens-scroll" id="lensScroll">
+                    <!-- Standard -->
+                    <div class="lens-item active" data-type="css" data-value="none" data-label="Original">📸<span class="lens-label">Original</span></div>
+                    <div class="lens-item" data-type="css" data-value="grayscale(1)" data-label="B&W">🎭<span class="lens-label">B&W</span></div>
+                    
+                    <!-- AI Specific Tasks -->
+                    <div class="lens-item" data-type="ai" data-value="Spider-Man mask and suit, Marvel cinematic style, webs in background, heroic pose" data-label="Spider-Man">🕷️<span class="lens-label">Spider-Man</span></div>
+                    <div class="lens-item" data-type="ai" data-value="Strict professional teacher, wearing glasses, formal suit, classroom with blackboard background, academic look" data-label="O'qituvchi">👨‍🏫<span class="lens-label">O'qituvchi</span></div>
+                    
+                    <!-- Other AI Lenses -->
+                    <div class="lens-item" data-type="ai" data-value="3D Disney Pixar character, high quality 3D render, cute expressive features" data-label="Pixar">🧸<span class="lens-label">Pixar</span></div>
+                    <div class="lens-item" data-type="ai" data-value="Advanced cyborg with robotic facial plates, neon glowing eyes, metallic skin" data-label="Cyborg">🤖<span class="lens-label">Cyborg</span></div>
+                    <div class="lens-item" data-type="ai" data-value="Modern high quality anime art style, colorful, aesthetic background" data-label="Anime">⛩️<span class="lens-label">Anime</span></div>
+                    <div class="lens-item" data-type="ai" data-value="Realistic old age filter, deep wrinkles, white hair, wise eyes" data-label="Qarish">👴<span class="lens-label">Qarish</span></div>
+                    <div class="lens-item" data-type="ai" data-value="Cyberpunk hacker with hood, matrix code raining background, glowing green reflections" data-label="Hacker">💻<span class="lens-label">Hacker</span></div>
+                    <div class="lens-item" data-type="ai" data-value="Tough viking warrior, face war paint, fur clothing, snowy background" data-label="Viking">🛡️<span class="lens-label">Viking</span></div>
+                    <div class="lens-item" data-type="ai" data-value="Abstract colorful oil painting, van gogh brush strokes, museum quality" data-label="Art">🎨<span class="lens-label">Art</span></div>
+                </div>
+            </div>
+
+            <div class="shutter-area">
+                <div class="shutter-outer" id="captureBtn">
+                    <div class="shutter-inner"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <canvas id="canvas" class="hidden"></canvas>
+
+    <script type="module">
+        const apiKey = ""; // Avtomatik o'rnatiladi
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const lensScroll = document.getElementById('lensScroll');
+        const captureBtn = document.getElementById('captureBtn');
+        const flash = document.getElementById('flash');
+        const loader = document.getElementById('loader');
+        const bar = document.getElementById('bar');
+        const loaderText = document.getElementById('loaderText');
+        const previewView = document.getElementById('previewView');
+        const finalPhoto = document.getElementById('finalPhoto');
+
+        let currentStream;
+        let useFrontCamera = true;
+        let activeType = 'css';
+        let activeValue = 'none';
+        let activeLabel = 'Original';
+
+        async function startCamera() {
+            if (currentStream) currentStream.getTracks().forEach(track => track.stop());
+            try {
+                currentStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: useFrontCamera ? "user" : "environment", width: 1080, height: 1920 },
+                    audio: false
+                });
+                video.srcObject = currentStream;
+                video.classList.toggle('mirror', useFrontCamera);
+            } catch (err) {
+                alert("Kameraga ruxsat bering!");
+            }
+        }
+
+        window.toggleCamera = () => { useFrontCamera = !useFrontCamera; startCamera(); };
+
+        lensScroll.addEventListener('scroll', () => {
+            const items = document.querySelectorAll('.lens-item');
+            const center = lensScroll.scrollLeft + lensScroll.offsetWidth / 2;
+
+            items.forEach(item => {
+                const itemCenter = item.offsetLeft + item.offsetWidth / 2;
+                if (Math.abs(center - itemCenter) < 45) {
+                    items.forEach(i => i.classList.remove('active'));
+                    item.classList.add('active');
+                    activeType = item.dataset.type;
+                    activeValue = item.dataset.value;
+                    activeLabel = item.dataset.label;
+                    video.style.filter = (activeType === 'css') ? activeValue : 'none';
+                }
+            });
+        });
+
+        // Click orqali markazga keltirish
+        document.querySelectorAll('.lens-item').forEach(item => {
+            item.addEventListener('click', () => {
+                item.scrollIntoView({ behavior: 'smooth', inline: 'center' });
+            });
+        });
+
+        captureBtn.addEventListener('click', async () => {
+            flash.classList.add('flash-anim');
+            setTimeout(() => flash.classList.remove('flash-anim'), 400);
+
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const ctx = canvas.getContext('2d');
+
+            if (useFrontCamera) {
+                ctx.translate(canvas.width, 0);
+                ctx.scale(-1, 1);
+            }
+            if (activeType === 'css') ctx.filter = activeValue;
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            const base64 = canvas.toDataURL('image/png');
+            if (activeType === 'ai') {
+                processAI(base64.split(',')[1]);
+            } else {
+                showPreview(base64);
+            }
+        });
+
+        async function processAI(base64Data) {
+            loader.style.display = 'flex';
+            bar.style.width = '20%';
+            loaderText.innerText = "Tasvir serverga yuborilmoqda...";
+
+            const prompts = {
+                "Spider-Man": "Spider-Man mask and full suit, marvel movie aesthetic, high quality comic book style, realistic lighting",
+                "O'qituvchi": "Professional high school teacher, formal suit, glasses, classroom whiteboard background, intelligent look",
+                "default": `Apply ${activeLabel} filter. High resolution, artistic and cinematic style.`
+            };
+
+            const finalPrompt = prompts[activeLabel] || prompts["default"];
+
+            try {
+                bar.style.width = '50%';
+                loaderText.innerText = "AI tasvirni qayta ishlamoqda...";
+
+                const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image-preview:generateContent?key=${apiKey}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{
+                            parts: [
+                                { text: `GENERATE SNAPCHAT LENS EFFECT: ${finalPrompt}. Keep the person's face structure but transform them into the character/style. Masterpiece quality.` },
+                                { inlineData: { mimeType: "image/png", data: base64Data } }
+                            ]
+                        }],
+                        generationConfig: { responseModalities: ['TEXT', 'IMAGE'] }
+                    })
+                });
+
+                const data = await response.json();
+                const aiImg = data.candidates?.[0]?.content?.parts?.find(p => p.inlineData)?.inlineData?.data;
+
+                if (aiImg) {
+                    bar.style.width = '100%';
+                    loaderText.innerText = "Tayyor!";
+                    showPreview(`data:image/png;base64,${aiImg}`);
+                } else {
+                    throw new Error("AI image not found");
+                }
+            } catch (err) {
+                alert("Xatolik: AI tasvirni yarata olmadi. Qayta urinib ko'ring.");
+            } finally {
+                setTimeout(() => {
+                    loader.style.display = 'none';
+                    bar.style.width = '0';
+                }, 500);
+            }
+        }
+
+        function showPreview(src) {
+            finalPhoto.src = src;
+            previewView.style.display = 'block';
+        }
+
+        window.closePreview = () => previewView.style.display = 'none';
+
+        window.savePhoto = () => {
+            const link = document.createElement('a');
+            link.href = finalPhoto.src;
+            link.download = `SnapAI_Pro_${activeLabel}_${Date.now()}.png`;
+            link.click();
+        };
+
+        window.sharePhoto = async () => {
+            if (navigator.share) {
+                const blob = await (await fetch(finalPhoto.src)).blob();
+                const file = new File([blob], 'snap.png', { type: 'image/png' });
+                navigator.share({ files: [file], title: 'Snap AI Pro' });
+            }
+        };
+
+        window.onload = startCamera;
+    </script>
+</body>
+</html>
